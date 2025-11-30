@@ -8,7 +8,10 @@ from options import Options
 from datasets import create_datasets
 from models.model_corres import Model
 from util import util
-from skimage.measure import compare_psnr, compare_ssim
+# from skimage.measure import compare_psnr, compare_ssim
+
+from skimage.metrics import peak_signal_noise_ratio as psnr
+from skimage.metrics import structural_similarity as ssim
 
 from tensorboardX import SummaryWriter
 from alive_progress import alive_bar
@@ -80,8 +83,8 @@ if __name__ == '__main__':
                     cv2.imwrite(os.path.join(util.check_path(train_opt.resultdir + train_opt.model), data['img_name'][0]), out)
                     
                     # calculate PSNR & SSIM
-                    calc_psnr = compare_psnr(out, normal)
-                    calc_ssim = compare_ssim(out, normal, multichannel=True)
+                    calc_psnr = psnr(out, normal)
+                    calc_ssim = ssim(out, normal, channel_axis=-1)
                     value_psnr += calc_psnr
                     value_ssim += calc_ssim
                     bar()

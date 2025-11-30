@@ -10,7 +10,10 @@ import torch
 import matplotlib.pyplot as plt
 from PIL import Image
 
-from skimage.measure import compare_psnr, compare_ssim
+# from skimage.measure import compare_psnr, compare_ssim
+
+from skimage.metrics import peak_signal_noise_ratio as psnr
+from skimage.metrics import structural_similarity as ssim
 
 
 IMG_EXTENSIONS = ['.jpg', '.jpeg', '.png']

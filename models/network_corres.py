@@ -456,6 +456,7 @@ class Network(nn.Module):
         fea, out3_b, mask = self.recurb3(fea, out3_a)
         
         return out1_a, out1_b, out2_a, out2_b, out3_a, out3_b
+        # return out1_a, out1_b
         # return out1, out2, out3
 
 
