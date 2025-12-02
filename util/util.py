@@ -73,11 +73,20 @@ def boundaryCheck(imgpaths, use_status=True):
 
 class RandomHorizontallyFlip(object):
     """CV2 library, shape-(h,w,c)"""
-    def __call__(self, img_1, img_2, img_3, gt_2):
+    def __call__(self, img_1, img_2, img_3, gt_1, gt_2, gt_3):
         if random.random() < 0.5:   # random.random()-->[0,1), [0,50) and [50,100)
-            return img_1[:,::-1,:], img_2[:,::-1,:], img_3[:,::-1,:], gt_2[:,::-1,:]
+            return img_1[:,::-1,:], img_2[:,::-1,:], img_3[:,::-1,:], gt_1[:,::-1,:], gt_2[:,::-1,:], gt_3[:,::-1,:]
         else:
-            return img_1, img_2, img_3, gt_2
+            return img_1, img_2, img_3, gt_1, gt_2, gt_3
+
+
+class RandomHorizontallyFlip1(object):
+    """CV2 library, shape-(h,w,c)"""
+    def __call__(self, img_1, img_2, img_3, gt_1):
+        if random.random() < 0.5:   # random.random()-->[0,1), [0,50) and [50,100)
+            return img_1[:,::-1,:], img_2[:,::-1,:], img_3[:,::-1,:], gt_1[:,::-1,:]
+        else:
+            return img_1, img_2, img_3, gt_1
 
 class RandomVertivallyFlip(object):
     """CV2 library, shape-(h,w,c)"""

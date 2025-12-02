@@ -22,6 +22,11 @@ if __name__ == '__main__':
     os.environ['CUDA_VISIBLE_DEVICES'] = '0'
     # train/test options & logger
     train_opt = Options().parse(True)
+    if os.path.exists(train_opt.checkpoints) is False:
+        os.makedirs(train_opt.checkpoints)
+        os.makedirs(train_opt.logdir)
+        os.makedirs(train_opt.savedir)
+        os.makedirs(train_opt.resultdir)
     test_opt = Options().parse()
     util.setup_logger(train_opt.model, train_opt.logdir, phase='train', screen=True, tofile=True)
     logger = logging.getLogger(train_opt.model)
@@ -48,7 +53,8 @@ if __name__ == '__main__':
             iter_start_time = time.time()
             total_iters += 1
             epoch_iter += 1
-
+            print(data['low_views'].min(), data['low_views'].max())
+            print(data['normal_view'].min(), data['normal_view'].max())
             model.set_input(data['low_views'], data['normal_view'])
             model.optimize_parameters()
 
@@ -59,11 +65,16 @@ if __name__ == '__main__':
 
             if epoch_iter % train_opt.visual_freq == 0:
                 visuals = model.get_current_visuals()
-                for label, image in visuals.items():
-                    image = util.tensor2img(torch.clamp(image, 0, 1))
-                    image_name = '%d-%d-%s-%s' % (epoch, i, label, data['img_name'][0])
-                    cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image)
-                    # util.save_image(image, os.path.join(opt.savedir, opt.model))
+                # for label, image in visuals.items():
+                #     image = util.tensor2img(torch.clamp(image, 0, 1))
+                #     image_name = '%d-%d-%s-%s' % (epoch, i, label, data['img_name'][0])
+                #     cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image)
+                #     # util.save_image(image, os.path.join(opt.savedir, opt.model))
+                # x=visuals["enhance_images"][0]
+                # print(visuals["enhance_images"][0][0].shape)
+                image = util.tensor2img(torch.clamp(visuals["enhance_images"][0], 0, 1))
+                image_name = '%d-%d-%s' % (epoch, i, data['img_name'][0])
+                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image)
             # torch.cuda.empty_cache()
         
         # test
@@ -76,8 +87,8 @@ if __name__ == '__main__':
                     model.test()
                     
                     visuals = model.get_current_visuals()
-                    out = visuals['out3_b'] # out3
-                    normal = visuals['normal_view']
+                    out = visuals['enhance_images'][0] # out3
+                    normal = visuals['images'][0]
                     out = util.tensor2img(torch.clamp(out, 0, 1))
                     normal = util.tensor2img(torch.clamp(normal, 0, 1))
                     cv2.imwrite(os.path.join(util.check_path(train_opt.resultdir + train_opt.model), data['img_name'][0]), out)
@@ -96,5 +107,5 @@ if __name__ == '__main__':
             model.save_networks('latest')
         logger.info('End of epoch %d / %d \t Time Taken: %d sec' % (epoch, train_opt.niter, time.time() - epoch_start_time))
         torch.cuda.empty_cache()
-    logger.info('model_v2_corres_alpha085_maskavgp_att')
+    logger.info('model_vggt_llie')
     # model_v1_corres_alpha085_maskavgp

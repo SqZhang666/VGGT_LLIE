@@ -18,12 +18,12 @@ class Options():
         parser.add_argument('--niter',       type=int,  default=500)
         parser.add_argument('--batch_size',  type=int,  default=6)
         parser.add_argument('--mode',        type=bool, default=True, help='True: train, False: test')
-        parser.add_argument('--model',       type=str,  default='ours_v2_corres_alpha085_maskavgp_att')
+        parser.add_argument('--model',       type=str,  default='vggt_llie')
         # ours_v1_corres_alpha085_maskavgp
 
         # visualization and test
-        parser.add_argument('--print_freq',       type=int, default=5)
-        parser.add_argument('--visual_freq',      type=int, default=5)
+        parser.add_argument('--print_freq',       type=int, default=1)
+        parser.add_argument('--visual_freq',      type=int, default=1)
         parser.add_argument('--test_freq',        type=int, default=510)
         parser.add_argument('--save_epoch_freq',  type=int, default=1)
         parser.add_argument('--save_latest_freq', type=int, default=2)
