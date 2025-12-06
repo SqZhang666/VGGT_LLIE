@@ -8,7 +8,7 @@ import logging
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch.utils.checkpoint import checkpoint
+from torch.utils.checkpoint import checkpoint #PyTorch 提供的显存优化工具 **，核心是 “用计算换内存” 的梯度检查点技术 **，专门解决大模型 / 长序列训练时的显存不足问题。
 from typing import Optional, Tuple, Union, List, Dict, Any
 
 from vggt.layers import PatchEmbed
@@ -63,7 +63,7 @@ class Aggregator(nn.Module):
         qkv_bias=True,
         proj_bias=True,
         ffn_bias=True,
-        patch_embed="dinov2_vitb14_reg",
+        patch_embed="conv",#dinov2_vitb14_reg
         aa_order=["frame", "global"],
         aa_block_size=1,
         qk_norm=True,
@@ -281,6 +281,7 @@ class Aggregator(nn.Module):
         for _ in range(self.aa_block_size):
             if self.training:
                 tokens = checkpoint(self.frame_blocks[frame_idx], tokens, pos, use_reentrant=self.use_reentrant)
+                #tokens = self.frame_blocks[frame_idx](tokens, pos=pos)
             else:
                 tokens = self.frame_blocks[frame_idx](tokens, pos=pos)
             frame_idx += 1
@@ -304,6 +305,7 @@ class Aggregator(nn.Module):
         for _ in range(self.aa_block_size):
             if self.training:
                 tokens = checkpoint(self.global_blocks[global_idx], tokens, pos, use_reentrant=self.use_reentrant)
+                #tokens = self.global_blocks[global_idx](tokens, pos=pos)
             else:
                 tokens = self.global_blocks[global_idx](tokens, pos=pos)
             global_idx += 1

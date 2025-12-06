@@ -77,7 +77,7 @@ class TrainValDataset(Dataset):
 
         assert (len(self.img_view_path1) == len(self.img_view_path2) == len(self.img_view_path3)), \
             'the dataset of %s does not match.' % self.dir
-        self.dataset_size = len(self.img_view_path2[:100])
+        self.dataset_size = len(self.img_view_path2)
         print(f'Dataset size: {self.dataset_size} samples.')
 
         # 数据增强

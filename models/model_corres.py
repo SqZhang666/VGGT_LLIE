@@ -25,6 +25,7 @@ class Model_VGGT():
 
         # define loss functions
         self.criterion_L1 = torch.nn.L1Loss().cuda()
+        self.criterion_L2 = torch.nn.MSELoss().cuda()
         self.criterion_ssim = SSIM().cuda()
 
         # initialize optimizer
@@ -61,19 +62,18 @@ class Model_VGGT():
             torch.cuda.empty_cache()
         # loss
         self.loss_L1 = 0.0
+        self.loss_L2 = 0.0
         self.loss_ssim = 0.0
-        # for i in range(S):
-        #     self.loss_L1 += self.criterion_L1(self.ehance_images[:, i, ...], self.normal_view[:, i, ...])
-        #     # visuals["enhance_images"][0]
-        #     self.loss_ssim += (1 - self.criterion_ssim(self.ehance_images[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
+        for i in range(S):
+            self.loss_L1 += self.criterion_L1(self.ehance_images[:, i, ...], self.normal_view[:, i, ...])
+            # self.loss_L2 += self.criterion_L2(self.ehance_images[:, i, ...], self.normal_view[:, i, ...])
+            # visuals["enhance_images"][0]
+            self.loss_ssim += (1 - self.criterion_ssim(self.ehance_images[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
         #
-        # self.loss_L1 /= S
-        # self.loss_ssim /= S
+        self.loss_L1 /= S
+        self.loss_L2 /= S
+        self.loss_ssim /= S
 
-        self.loss_L1 += self.criterion_L1(self.ehance_images[:, 0, ...], self.low_views[:, 0, ...])
-        a,b=self.ehance_images[:, 0, ...].to(torch.float32),self.low_views[:, 0, ...].to(torch.float32)
-        self.loss_ssim += (1 - self.criterion_ssim(self.ehance_images[:, 0, ...].to(torch.float32),
-                                                   self.low_views[:, 0, ...].to(torch.float32))) * 10
         # fusion_gradient_x, fusion_gradient_y = self.get_gradient(self.fusion_out)
         # gt_gradient_x, gt_gradient_y = self.get_gradient(self.gt)
         # self.loss_gradient = self.criterion_L1(fusion_gradient_x, gt_gradient_x) + self.criterion_L1(fusion_gradient_y, gt_gradient_y)

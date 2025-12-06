@@ -65,10 +65,10 @@ class VGGT_LLIE(nn.Module, PyTorchModelHubMixin):
         predictions = {}
 
         if self.enhance_head is not None:
-            enhance_images_reg = self.enhance_head(
+            enhance_images = self.enhance_head(
                 aggregated_tokens_list, images=images, patch_start_idx=patch_start_idx
             )
-            enhance_images = images- enhance_images_reg
+            enhance_images = images + enhance_images
             predictions["enhance_images"] = enhance_images
         # with torch.cuda.amp.autocast(enabled=False):
         #     if self.enhance_head is not None:
