@@ -6,6 +6,9 @@
 
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
+import numpy as np
+import scipy.signal as signal
 from huggingface_hub import PyTorchModelHubMixin  # used for model hub
 
 from vggt.models.aggregator import Aggregator_v2 as Aggregator
@@ -56,7 +59,7 @@ class VGGT_LLIE(nn.Module, PyTorchModelHubMixin):
         # If without batch dimension, add it
         if len(images.shape) == 4:
             images = images.unsqueeze(0)
-            
+
         # if query_points is not None and len(query_points.shape) == 2:
         #     query_points = query_points.unsqueeze(0)
 
@@ -177,3 +180,81 @@ class VGGT_LLIE_v2(nn.Module, PyTorchModelHubMixin):
             predictions["images"] = images  # store the images for visualization during inference
 
         return predictions
+
+
+class VGGT_LLIE_v3(nn.Module, PyTorchModelHubMixin):
+    """
+    # 引入Retinexformer思想的VGGT模型改进版本，用于低光图像增强任务。
+    # 主要改进点包括：
+    # 1. 引入Retienx理论对输入进行分解，并引入光照先验
+    # 2. 在原有AA注意力机制模块基础上，引入光照特征进行注意力引导
+    # 3. 暂时性保留DPT模块用于特征解码
+    """
+
+    def __init__(self, img_size=518, patch_size=14, embed_dim=768,
+                 enable_camera=True, enable_point=True, enable_depth=True, enable_track=True):
+        super().__init__()
+
+        self.aggregator = Aggregator(img_size=img_size, patch_size=patch_size, embed_dim=embed_dim)
+
+        self.blur = GaussianBlur().cuda()
+
+        self.enhance_head = EN_head(dim_in=2 * embed_dim, output_dim=3, activation="linear",
+                                    conf_activation="expp1") if enable_depth else None
+
+    def forward(self, images: torch.Tensor, query_points: torch.Tensor = None):
+        # If without batch dimension, add it
+        B, S, _, _, _ = images.shape
+        if len(images.shape) == 4:
+            images = images.unsqueeze(0)
+
+        # if query_points is not None and len(query_points.shape) == 2:
+        #     query_points = query_points.unsqueeze(0)
+        predictions = {}
+
+        aggregated_tokens_list, patch_start_idx, images_ = self.aggregator(images)
+
+        self.blur = GaussianBlur().cuda()
+        images_denosie = []
+        for i in range(S):
+            images_denosie.append(self.blur(images_[:, i, ...]))
+        images_denosie = torch.stack(images_denosie, dim=1)
+        predictions["images_denosie"] = images_denosie
+
+        enhance_ref = self.enhance_head(
+            aggregated_tokens_list, images=images_, patch_start_idx=patch_start_idx
+        )
+        enhance_images = images_denosie + enhance_ref
+        predictions["enhance_images"] = enhance_images
+
+        if not self.training:
+            predictions["images"] = images  # store the images for visualization during inference
+
+        return predictions
+
+
+class GaussianBlur(nn.Module):
+
+    def __init__(self):
+        super(GaussianBlur, self).__init__()
+
+        def get_kernel(size=11, std=3):
+            """Returns a 2D Gaussian kernel array."""
+            k = signal.windows.gaussian(size, std=std).reshape(size, 1)
+            k = np.outer(k, k)
+            return k / k.sum()
+
+        kernel = get_kernel(size=11, std=3)
+        kernel = torch.Tensor(kernel).unsqueeze(0).unsqueeze(0).repeat([3, 1, 1, 1])
+        self.kernel = nn.Parameter(data=kernel, requires_grad=False)  # shape [3, 1, 11, 11]
+
+    def forward(self, x):
+        """
+        Arguments:
+            x: a float tensor with shape [b, 3, h, w].
+            It represents a RGB image with pixel values in [0, 1] range.
+        Returns:
+            a float tensor with shape [b, 3, h, w].
+        """
+        x = F.conv2d(x, self.kernel, padding=5, groups=3)
+        return x

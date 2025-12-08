@@ -11,7 +11,13 @@ import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint #PyTorch 提供的显存优化工具 **，核心是 “用计算换内存” 的梯度检查点技术 **，专门解决大模型 / 长序列训练时的显存不足问题。
 from typing import Optional, Tuple, Union, List, Dict, Any
 
-from winerror import NOERROR
+import sys
+if sys.platform == 'win32':
+    # Windows 环境正常导入
+    from winerror import NOERROR
+else:
+    # Linux/macOS 环境手动定义
+    NOERROR = 0
 
 from vggt.layers import PatchEmbed
 from vggt.layers.block import Block

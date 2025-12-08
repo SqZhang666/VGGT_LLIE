@@ -1,10 +1,13 @@
 import torch
+import torch.nn as nn
 import os, time, cv2
 import numpy as np
+import torch.nn.functional as F
 from collections import OrderedDict
+import scipy.signal as signal
 
 # from models.network_corres import Network
-from vggt.models.VGGT_LLIE import VGGT_LLIE_v2 as VGGT_LLIE
+from vggt.models.VGGT_LLIE import VGGT_LLIE_v3 as VGGT_LLIE
 from util.util import check_path
 from pytorch_msssim import SSIM
 
@@ -27,6 +30,7 @@ class Model_VGGT():
         self.criterion_L1 = torch.nn.L1Loss().cuda()
         self.criterion_L2 = torch.nn.MSELoss().cuda()
         self.criterion_ssim = SSIM().cuda()
+        self.blur = GaussianBlur().cuda()
 
         # initialize optimizer
         self.optimizer = torch.optim.Adam(self.netG.parameters(), lr=0.00005, betas=(0.9, 0.999))
@@ -56,7 +60,7 @@ class Model_VGGT():
         # print(self.low_views.shape)
         self.predictions = self.netG(self.low_views)
         self.ehance_images = self.predictions["enhance_images"]
-        self.images_ = self.predictions["images_"]
+        self.images_ = self.predictions["images_denosie"]
         # print(self.ehance_images.min(), self.ehance_images.max())
         # print(self.ehance_images.shape)
         S = self.ehance_images.shape[1]
@@ -74,19 +78,19 @@ class Model_VGGT():
             # visuals["enhance_images"][0]
             self.loss_ssim_enhance += (1 - self.criterion_ssim(self.ehance_images[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
 
-            # self.loss_L1_images_ += self.criterion_L1(self.images_[:, i, ...], self.normal_view[:, i, ...])
+            self.loss_L1_images_ += self.criterion_L1(self.images_[:, i, ...], self.blur(self.normal_view[:, i, ...]))
             # self.loss_ssim_images_ += (1 - self.criterion_ssim(self.images_[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
         #
-        self.loss_L1_enhance /= S
-        self.loss_L1_images_ /= S
-        self.loss_ssim_enhance /= S
-        self.loss_ssim_images_ /= S
+        # self.loss_L1_enhance /= S
+        # self.loss_L1_images_ /= S
+        # self.loss_ssim_enhance /= S
+        # self.loss_ssim_images_ /= S
 
         # if self.current_epoch == 1:  # 第一个epoch：只优化images_
         #     total_loss = self.loss_L1_images_ + self.loss_ssim_images_
         # else:  # 第二个epoch及以后：加入enhance分支
         #     total_loss = self.loss_L1_images_ + self.loss_ssim_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
-        total_loss = self.loss_L1_images_ + self.loss_ssim_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
+        total_loss = self.loss_L1_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
         # total_loss = self.loss_L1
         total_loss.backward()
         self.optimizer.step()
@@ -146,6 +150,32 @@ class Model_VGGT():
             lr = 0.00001
         for param_group in self.optimizer.param_groups:
             param_group['lr'] = lr
+
+class GaussianBlur(nn.Module):
+
+    def __init__(self):
+        super(GaussianBlur, self).__init__()
+
+        def get_kernel(size=11, std=3):
+            """Returns a 2D Gaussian kernel array."""
+            k = signal.windows.gaussian(size, std=std).reshape(size, 1)
+            k = np.outer(k, k)
+            return k/k.sum()
+
+        kernel = get_kernel(size=11, std=3)
+        kernel = torch.Tensor(kernel).unsqueeze(0).unsqueeze(0).repeat([3, 1, 1, 1])
+        self.kernel = nn.Parameter(data=kernel, requires_grad=False)  # shape [3, 1, 11, 11]
+
+    def forward(self, x):
+        """
+        Arguments:
+            x: a float tensor with shape [b, 3, h, w].
+            It represents a RGB image with pixel values in [0, 1] range.
+        Returns:
+            a float tensor with shape [b, 3, h, w].
+        """
+        x = F.conv2d(x, self.kernel, padding=5, groups=3)
+        return x
 
 class Model():
     def __init__(self, opt):
