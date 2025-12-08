@@ -49,6 +49,7 @@ if __name__ == '__main__':
         epoch_start_time = time.time()
         epoch_iter = 0
         model.adjust_learning_rate(epoch)
+        model.current_epoch = epoch
         for i, data in enumerate(training_dataset):
             iter_start_time = time.time()
             total_iters += 1
@@ -72,9 +73,12 @@ if __name__ == '__main__':
                 #     # util.save_image(image, os.path.join(opt.savedir, opt.model))
                 # x=visuals["enhance_images"][0]
                 # print(visuals["enhance_images"][0][0].shape)
-                image = util.tensor2img(torch.clamp(visuals["enhance_images"][0], 0, 1))
-                image_name = '%d-%d-%s' % (epoch, i, data['img_name'][0])
-                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image)
+                enhance_images = util.tensor2img(torch.clamp(visuals["enhance_images"][0], 0, 1))
+                image_name = 'enhanced_images-%d-%d-%s' % (epoch, i, data['img_name'][0])
+                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), enhance_images)
+                image_ = util.tensor2img(torch.clamp(visuals["images_"][0], 0, 1))
+                image_name = 'images_-%d-%d-%s' % (epoch, i, data['img_name'][0])
+                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image_)
             # torch.cuda.empty_cache()
         
         # test

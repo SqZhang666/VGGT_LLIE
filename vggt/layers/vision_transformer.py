@@ -257,7 +257,7 @@ class DinoVisionTransformer(nn.Module):
 
         for blk in self.blocks:
             if self.training:
-                x = checkpoint(blk, x, use_reentrant=self.use_reentrant)
+                x = checkpoint(blk, x, illu_fea_tokens=None, use_reentrant=self.use_reentrant)
             else:
                 x = blk(x)
 

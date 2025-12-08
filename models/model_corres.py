@@ -4,7 +4,7 @@ import numpy as np
 from collections import OrderedDict
 
 # from models.network_corres import Network
-from vggt.models.VGGT_LLIE import VGGT_LLIE
+from vggt.models.VGGT_LLIE import VGGT_LLIE_v2 as VGGT_LLIE
 from util.util import check_path
 from pytorch_msssim import SSIM
 
@@ -12,7 +12,7 @@ class Model_VGGT():
     def __init__(self, opt):
         self.opt = opt
         self.model_names = ['G']
-        self.loss_names = ['L1', 'ssim']
+        self.loss_names = ['L1_enhance', 'ssim_enhance', 'L1_images_', 'ssim_images_']
         # self.visual_names = ['out1_a', 'out1_b', 'out2_a', 'out2_b', 'out3_a', 'out3_b', 'normal_view']
         # self.log_file = os.path.join(self.opt.checkpoints, 'loss_log.txt')
         # with open(self.log_file, 'a') as log_file:
@@ -31,6 +31,8 @@ class Model_VGGT():
         # initialize optimizer
         self.optimizer = torch.optim.Adam(self.netG.parameters(), lr=0.00005, betas=(0.9, 0.999))
         self.lr = self.optimizer.param_groups[0]['lr']
+
+        self.current_epoch = 0
 
     def set_input(self, low_views, normal_view):
         self.low_views = low_views.cuda()
@@ -54,31 +56,37 @@ class Model_VGGT():
         # print(self.low_views.shape)
         self.predictions = self.netG(self.low_views)
         self.ehance_images = self.predictions["enhance_images"]
-        print(self.ehance_images.min(), self.ehance_images.max())
+        self.images_ = self.predictions["images_"]
+        # print(self.ehance_images.min(), self.ehance_images.max())
         # print(self.ehance_images.shape)
         S = self.ehance_images.shape[1]
         self.optimizer.zero_grad()
         if hasattr(torch.cuda, 'empty_cache'):
             torch.cuda.empty_cache()
         # loss
-        self.loss_L1 = 0.0
-        self.loss_L2 = 0.0
-        self.loss_ssim = 0.0
+        self.loss_L1_enhance = 0.0
+        self.loss_L1_images_ = 0.0
+        self.loss_ssim_enhance = 0.0
+        self.loss_ssim_images_ = 0.0
         for i in range(S):
-            self.loss_L1 += self.criterion_L1(self.ehance_images[:, i, ...], self.normal_view[:, i, ...])
+            self.loss_L1_enhance += self.criterion_L1(self.ehance_images[:, i, ...], self.normal_view[:, i, ...])
             # self.loss_L2 += self.criterion_L2(self.ehance_images[:, i, ...], self.normal_view[:, i, ...])
             # visuals["enhance_images"][0]
-            self.loss_ssim += (1 - self.criterion_ssim(self.ehance_images[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
+            self.loss_ssim_enhance += (1 - self.criterion_ssim(self.ehance_images[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
+
+            # self.loss_L1_images_ += self.criterion_L1(self.images_[:, i, ...], self.normal_view[:, i, ...])
+            # self.loss_ssim_images_ += (1 - self.criterion_ssim(self.images_[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
         #
-        self.loss_L1 /= S
-        self.loss_L2 /= S
-        self.loss_ssim /= S
+        self.loss_L1_enhance /= S
+        self.loss_L1_images_ /= S
+        self.loss_ssim_enhance /= S
+        self.loss_ssim_images_ /= S
 
-        # fusion_gradient_x, fusion_gradient_y = self.get_gradient(self.fusion_out)
-        # gt_gradient_x, gt_gradient_y = self.get_gradient(self.gt)
-        # self.loss_gradient = self.criterion_L1(fusion_gradient_x, gt_gradient_x) + self.criterion_L1(fusion_gradient_y, gt_gradient_y)
-
-        total_loss = self.loss_L1 + self.loss_ssim
+        # if self.current_epoch == 1:  # 第一个epoch：只优化images_
+        #     total_loss = self.loss_L1_images_ + self.loss_ssim_images_
+        # else:  # 第二个epoch及以后：加入enhance分支
+        #     total_loss = self.loss_L1_images_ + self.loss_ssim_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
+        total_loss = self.loss_L1_images_ + self.loss_ssim_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
         # total_loss = self.loss_L1
         total_loss.backward()
         self.optimizer.step()

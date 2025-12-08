@@ -16,7 +16,7 @@ class Options():
         # training and testing
         parser.add_argument('--epoch_count', type=int,  default=1)
         parser.add_argument('--niter',       type=int,  default=500)
-        parser.add_argument('--batch_size',  type=int,  default=6)
+        parser.add_argument('--batch_size',  type=int,  default=8)
         parser.add_argument('--mode',        type=bool, default=True, help='True: train, False: test')
         parser.add_argument('--model',       type=str,  default='vggt_llie')
         # ours_v1_corres_alpha085_maskavgp

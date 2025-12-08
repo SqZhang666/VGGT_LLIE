@@ -321,7 +321,7 @@ class EN_head(nn.Module):
 
             # 投影到 RefineNet 期望的通道数
             x = self.projects[dpt_idx](x)
-            x = self.RCB[dpt_idx](x)
+            # x = self.RCB[dpt_idx](x)
 
             # 应用位置嵌入
             if self.pos_embed:
