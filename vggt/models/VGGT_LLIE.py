@@ -8,7 +8,7 @@ import torch
 import torch.nn as nn
 from huggingface_hub import PyTorchModelHubMixin  # used for model hub
 
-from vggt.models.aggregator import Aggregator_v2 as Aggregator
+from vggt.models.aggregator import Aggregator_v3 as Aggregator
 from vggt.heads.camera_head import CameraHead
 from vggt.heads.dpt_head import DPTHead
 from vggt.heads.track_head import TrackHead
@@ -127,8 +127,7 @@ class VGGT_LLIE_v2(nn.Module, PyTorchModelHubMixin):
         # self.point_head = DPTHead(dim_in=2 * embed_dim, output_dim=4, activation="inv_log", conf_activation="expp1") if enable_point else None
         # self.depth_head = DPTHead(dim_in=2 * embed_dim, output_dim=2, activation="exp", conf_activation="expp1",feature_only=False) if enable_depth else None
         # self.track_head = TrackHead(dim_in=2 * embed_dim, patch_size=patch_size) if enable_track else None
-        self.enhance_head = EN_head(dim_in=2 * embed_dim, output_dim=3, activation="linear",
-                                    conf_activation="expp1") if enable_depth else None
+        # self.enhance_head = EN_head(dim_in=2 * embed_dim, output_dim=3, activation="linear", conf_activation="expp1") if enable_depth else None
 
     def forward(self, images: torch.Tensor, query_points: torch.Tensor = None):
         """
@@ -163,15 +162,16 @@ class VGGT_LLIE_v2(nn.Module, PyTorchModelHubMixin):
         #     query_points = query_points.unsqueeze(0)
         predictions = {}
 
-        aggregated_tokens_list, patch_start_idx, images_ = self.aggregator(images)
+        aggregated_tokens_list, patch_start_idx, images_, images_en = self.aggregator(images)
         predictions["images_"] = images_
+        predictions["enhance_images"] = images_en
 
-        if self.enhance_head is not None:
-            enhance_images = self.enhance_head(
-                aggregated_tokens_list, images=images_, patch_start_idx=patch_start_idx
-            )
-            enhance_images = images_ + enhance_images
-            predictions["enhance_images"] = enhance_images
+        # if self.enhance_head is not None:
+        #     enhance_images = self.enhance_head(
+        #         aggregated_tokens_list, images=images_, patch_start_idx=patch_start_idx
+        #     )
+        #     enhance_images = images_ + enhance_images
+        #     predictions["enhance_images"] = enhance_images
 
         if not self.training:
             predictions["images"] = images  # store the images for visualization during inference

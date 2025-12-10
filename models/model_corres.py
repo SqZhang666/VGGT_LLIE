@@ -77,16 +77,16 @@ class Model_VGGT():
             # self.loss_L1_images_ += self.criterion_L1(self.images_[:, i, ...], self.normal_view[:, i, ...])
             # self.loss_ssim_images_ += (1 - self.criterion_ssim(self.images_[:, i, ...].to(torch.float32), self.normal_view[:, i, ...].to(torch.float32))) * 10
         #
-        self.loss_L1_enhance /= S
-        self.loss_L1_images_ /= S
-        self.loss_ssim_enhance /= S
-        self.loss_ssim_images_ /= S
+        # self.loss_L1_enhance /= S
+        # self.loss_L1_images_ /= S
+        # self.loss_ssim_enhance /= S
+        # self.loss_ssim_images_ /= S
 
         # if self.current_epoch == 1:  # 第一个epoch：只优化images_
         #     total_loss = self.loss_L1_images_ + self.loss_ssim_images_
         # else:  # 第二个epoch及以后：加入enhance分支
         #     total_loss = self.loss_L1_images_ + self.loss_ssim_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
-        total_loss = self.loss_L1_images_ + self.loss_ssim_images_ + self.loss_L1_enhance + self.loss_ssim_enhance
+        total_loss = self.loss_L1_enhance + self.loss_ssim_enhance
         # total_loss = self.loss_L1
         total_loss.backward()
         self.optimizer.step()

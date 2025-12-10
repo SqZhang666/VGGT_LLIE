@@ -54,8 +54,8 @@ if __name__ == '__main__':
             iter_start_time = time.time()
             total_iters += 1
             epoch_iter += 1
-            print(data['low_views'].min(), data['low_views'].max())
-            print(data['normal_view'].min(), data['normal_view'].max())
+            # print(data['low_views'].min(), data['low_views'].max())
+            # print(data['normal_view'].min(), data['normal_view'].max())
             model.set_input(data['low_views'], data['normal_view'])
             model.optimize_parameters()
 
