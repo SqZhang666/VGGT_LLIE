@@ -36,7 +36,7 @@ if __name__ == '__main__':
     dataset_size = len(training_dataset)
     test_dataset = create_datasets(test_opt)
     model = Model_VGGT(train_opt)
-    # model.netG.load_state_dict(torch.load(''))
+    # model.netG.load_state_dict(torch.load('checkpoints10/model_vggt_llie/latest_net_G.pth'))
     # util.clcfiles(train_opt.logdir, train_opt.model)
     logger.info('Load over')
 

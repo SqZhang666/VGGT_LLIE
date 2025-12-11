@@ -142,6 +142,8 @@ class Model_VGGT():
         # lr = 0.0001 if epoch <= 0 else 0.00005
         if 0<=epoch<=1:
             lr = 0.00005
+        elif 1<epoch<=3:
+            lr = 0.000025
         else:
             lr = 0.00001
         for param_group in self.optimizer.param_groups:

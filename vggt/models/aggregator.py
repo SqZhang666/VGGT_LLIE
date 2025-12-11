@@ -779,9 +779,9 @@ class Aggregator_v3(nn.Module):
         # nn.init.normal_(self.camera_token, std=1e-6)
         # nn.init.normal_(self.register_token, std=1e-6)
 
-        # Register normalization constants as buffers
-        for name, value in (("_resnet_mean", _RESNET_MEAN), ("_resnet_std", _RESNET_STD)):
-            self.register_buffer(name, torch.FloatTensor(value).view(1, 1, 3, 1, 1), persistent=False)
+        # # Register normalization constants as buffers
+        # for name, value in (("_resnet_mean", _RESNET_MEAN), ("_resnet_std", _RESNET_STD)):
+        #     self.register_buffer(name, torch.FloatTensor(value).view(1, 1, 3, 1, 1), persistent=False)
 
         self.use_reentrant = False # hardcoded to False
 
@@ -789,7 +789,20 @@ class Aggregator_v3(nn.Module):
         self.IE = Illumination_Estimator(32)
 
         # v3新增：卷积整合模块
-        self.conv_aa_block = nn.Conv2d(embed_dim, embed_dim, 3, 1, 1)
+        self.conv_aa_block = nn.ModuleList(
+            [
+                nn.Conv2d(embed_dim, embed_dim, 3, 1, 1, bias=False)
+                for _ in range(depth)
+            ])
+        # self.conv_aa_block = nn.ModuleList(
+        #     [
+        #         nn.Sequential(
+        #             nn.Conv2d(embed_dim, embed_dim, 3, 1, 1, bias=False),
+        #             LSDB(embed_dim, embed_dim)
+        #         )
+        #         for _ in range(depth)
+        #     ]
+        # )
         self.conv_after_aa_blocks = nn.ConvTranspose2d( embed_dim, 3, kernel_size=patch_size, stride=patch_size)
         self.norm = nn.LayerNorm(embed_dim)
 
@@ -851,7 +864,7 @@ class Aggregator_v3(nn.Module):
             raise ValueError(f"Expected 3 input channels, got {C_in}")
 
         # Normalize images and reshape for patch embed
-        images = ((images - self._resnet_mean) / self._resnet_std).to('cuda')
+        # images = ((images - self._resnet_mean) / self._resnet_std).to('cuda')
 
         ##############################################
         ##############################################
@@ -872,7 +885,8 @@ class Aggregator_v3(nn.Module):
 
         # Reshape to [B*S, C, H, W] for patch embedding
         patch_tokens = self.patch_embed(images.view(B * S, C_in, H, W))
-        illu_fea_tokens = self.illu_fea_embed(illu_fea.view(B * S, 32, H, W))
+        # illu_fea_tokens = self.illu_fea_embed(illu_fea.view(B * S, 32, H, W))
+        illu_fea_tokens = None
 
         if isinstance(patch_tokens, dict):
             patch_tokens = patch_tokens["x_norm_patchtokens"]
@@ -888,7 +902,7 @@ class Aggregator_v3(nn.Module):
         global_idx = 0
         output_list = []
 
-        for _ in range(self.aa_block_num):
+        for n in range(self.aa_block_num):
 
             for attn_type in self.aa_order:
                 if attn_type == "frame":
@@ -911,24 +925,24 @@ class Aggregator_v3(nn.Module):
             if tokens.shape != (B * S, P, C):
                 tokens = tokens.view(B, S, P, C).view(B * S, P, C)
             token_unembed = tokens.transpose(1, 2).reshape(B * S, C, H // self.patch_size, W // self.patch_size)
-            tokens = tokens + self.conv_aa_block(token_unembed).transpose(1, 2).reshape(B * S, P, C)
+            tokens = tokens + self.conv_aa_block[n](token_unembed).transpose(1, 2).reshape(B * S, P, C)
             ##############################################
 
 
         ##############################################
         # v3新增：在所有的注意力块结束后引入卷积模块进行特征整合和残差连接——增强去噪能力
-        if tokens.shape != (B * S, P, C):
-            tokens = tokens.view(B, S, P, C).view(B * S, P, C)
-        tokens = self.norm(tokens)
-        token_unembed = tokens.transpose(1, 2).reshape(B * S, C, H // self.patch_size, W // self.patch_size)
-        images_en = images + self.conv_after_aa_blocks(token_unembed).reshape(B, S, 3, H, W)
-        images_en = images_en * self._resnet_std + self._resnet_mean
+        # if tokens.shape != (B * S, P, C):
+        #     tokens = tokens.view(B, S, P, C).view(B * S, P, C)
+        # tokens = self.norm(tokens)
+        # token_unembed = tokens.transpose(1, 2).reshape(B * S, C, H // self.patch_size, W // self.patch_size)
+        # images_en = images + self.conv_after_aa_blocks(token_unembed).reshape(B, S, 3, H, W)
+        # images_en = images_en * self._resnet_std + self._resnet_mean
         ##############################################
 
         del concat_inter
         del frame_intermediates
         del global_intermediates
-        return output_list, self.patch_start_idx, images, images_en
+        return output_list, self.patch_start_idx, images
 
     def _process_frame_attention(self, tokens, B, S, P, C, frame_idx, pos=None, illu_fea_tokens=None):
         """
@@ -1060,3 +1074,33 @@ class Illumination_Estimator(nn.Module):
         illu_map = self.conv2(illu_fea)
         return illu_fea, illu_map
 
+class LSDB(nn.Module):
+    def __init__(self, in_nc, out_nc):
+        super(LSDB, self).__init__()
+        self.shallow = nn.Conv2d(in_nc, out_nc, 3, 1, 1)
+        self.fu = nn.Sequential(
+            nn.Conv2d(out_nc, out_nc*2, 1, 1, 0),
+            nn.GELU(),
+            nn.Conv2d(out_nc*2, out_nc*2, 1, 1, 0),
+            nn.GELU())
+        self.fv = nn.Sequential(
+            nn.Conv2d(out_nc, out_nc, 1, 1, 0),
+            nn.GELU(),
+            nn.Conv2d(out_nc, out_nc, 1, 1, 0),
+            nn.GELU())
+
+    def forward(self, x):
+        x = self.shallow(x)
+        fu = self.fu(x)
+        u = fu.view(fu.shape[0], fu.shape[1], -1)
+        uT = u.permute(0, 2, 1)
+        fv = self.fv(x)
+        f = fv.view(fv.shape[0], fv.shape[1], -1)
+        f = f.permute(0, 2, 1)
+        v = torch.matmul(u, f)
+        F = torch.matmul(uT, v)
+        F = F.view(F.shape[0], x.shape[2], x.shape[3], x.shape[1])
+        F = F.permute(0, 3, 1, 2)
+
+        F = x + F
+        return F
