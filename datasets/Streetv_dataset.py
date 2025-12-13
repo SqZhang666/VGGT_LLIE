@@ -55,6 +55,15 @@ def preprocess_image(img, target_size=518, divisor=14, mode="crop", crop_y=None)
 
     return img
 
+def center_crop(img, target_size):
+    img = img[:, :, ::-1].copy()
+    h, w = img.shape[:2]
+    y0 = max((h - target_size) // 2, 0)
+    x0 = max((w - target_size) // 2, 0)
+    img = img[y0:y0 + target_size, x0:x0 + target_size]
+    img = img.astype(np.float32) / 255.0
+    img = np.transpose(img, (2, 0, 1))
+    return img
 
 
 class TrainValDataset(Dataset):
@@ -95,30 +104,18 @@ class TrainValDataset(Dataset):
         normal_view2 = cv2.imread(os.path.join(self.gt_path, self.gt_view_path2[index % self.dataset_size].strip('\n')))
         normal_view3 = cv2.imread(os.path.join(self.gt_path, self.gt_view_path3[index % self.dataset_size].strip('\n')))
 
+        # 3. 统一预处理所有图像（中心区域固定裁剪）
+        img_view1 = center_crop(img_view1, self.target_size)
+        img_view2 = center_crop(img_view2, self.target_size)
+        img_view3 = center_crop(img_view3, self.target_size)
+        normal_view1 = center_crop(normal_view1, self.target_size)
+        normal_view2 = center_crop(normal_view2, self.target_size)
+        normal_view3 = center_crop(normal_view3, self.target_size)
+
         # 2. 数据增强（随机水平/垂直翻转）
         img_view1, img_view2, img_view3, normal_view1, normal_view2, normal_view3 = self.hflip(img_view1, img_view2, img_view3, normal_view1, normal_view2, normal_view3)
         # 可选：添加随机垂直翻转（根据任务需求）
         # img_view1, img_view2, img_view3, normal_view = self.vflip(img_view1, img_view2, img_view3, normal_view)
-
-        # 3. 统一预处理所有图像（训练阶段，随机裁剪）
-        h, w, _ = img_view1.shape
-        new_h = round(h * (self.target_size / w) / self.divisor) * self.divisor
-
-        # 生成一次随机偏移（训练）或中心偏移（验证）
-        if self.preprocess_mode == "crop" and new_h > self.target_size:
-            if True:  # training dataset
-                crop_y = random.randint(0, new_h - self.target_size)
-            else:
-                crop_y = (new_h - self.target_size) // 2
-        else:
-            crop_y = 0
-        # 调用 preprocess，传入同一个 crop_y
-        img_view1 = preprocess_image(img_view1, self.target_size, self.divisor, self.preprocess_mode, crop_y)
-        img_view2 = preprocess_image(img_view2, self.target_size, self.divisor, self.preprocess_mode, crop_y)
-        img_view3 = preprocess_image(img_view3, self.target_size, self.divisor, self.preprocess_mode, crop_y)
-        normal_view1 = preprocess_image(normal_view1, self.target_size, self.divisor, self.preprocess_mode, crop_y)
-        normal_view2 = preprocess_image(normal_view2, self.target_size, self.divisor, self.preprocess_mode, crop_y)
-        normal_view3 = preprocess_image(normal_view3, self.target_size, self.divisor, self.preprocess_mode, crop_y)
 
         # 4. 堆叠多视角输入（保持原逻辑：3个view堆叠为(3, 3, H, W)）
         low_views = np.stack([img_view1, img_view2, img_view3], axis=0)

@@ -75,10 +75,10 @@ if __name__ == '__main__':
                 # print(visuals["enhance_images"][0][0].shape)
                 enhance_images = util.tensor2img(torch.clamp(visuals["enhance_images"][0], 0, 1))
                 image_name = 'enhanced_images-%d-%d-%s' % (epoch, i, data['img_name'][0])
-                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), enhance_images)
+                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), enhance_images[:, :, ::-1])
                 image_ = util.tensor2img(torch.clamp(visuals["images_"][0], 0, 1))
                 image_name = 'images_-%d-%d-%s' % (epoch, i, data['img_name'][0])
-                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image_)
+                cv2.imwrite(os.path.join(util.check_path(train_opt.savedir + train_opt.model), image_name), image_[:, :, ::-1])
             # torch.cuda.empty_cache()
         
         # test
