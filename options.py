@@ -14,9 +14,9 @@ class Options():
         parser.add_argument('--resultdir',   default='./checkpoints/result/')
 
         # training and testing
-        parser.add_argument('--epoch_count', type=int,  default=11)
+        parser.add_argument('--epoch_count', type=int,  default=1)
         parser.add_argument('--niter',       type=int,  default=500)
-        parser.add_argument('--batch_size',  type=int,  default=4)
+        parser.add_argument('--batch_size',  type=int,  default=2)
         parser.add_argument('--mode',        type=bool, default=True, help='True: train, False: test')
         parser.add_argument('--model',       type=str,  default='vggt_llie')
         # ours_v1_corres_alpha085_maskavgp

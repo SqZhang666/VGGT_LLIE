@@ -885,8 +885,8 @@ class Aggregator_v3(nn.Module):
 
         # Reshape to [B*S, C, H, W] for patch embedding
         patch_tokens = self.patch_embed(images.view(B * S, C_in, H, W))
-        # illu_fea_tokens = self.illu_fea_embed(illu_fea.view(B * S, 32, H, W))
-        illu_fea_tokens = None
+        illu_fea_tokens = self.illu_fea_embed(illu_fea.view(B * S, 32, H, W))
+        # illu_fea_tokens = None
 
         if isinstance(patch_tokens, dict):
             patch_tokens = patch_tokens["x_norm_patchtokens"]
